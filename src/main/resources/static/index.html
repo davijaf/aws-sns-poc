@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Amazon SNS · Publisher → Topic → Subscriber</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="aurora aurora-a"></div>
+<div class="aurora aurora-b"></div>
+<div class="aurora aurora-c"></div>
+<div class="grid-overlay"></div>
+
+<div class="app-shell">
+    <header class="hero">
+        <div class="hero-text">
+            <span class="eyebrow"><span class="live-dot"></span> POC · Amazon SNS · Java · EC2</span>
+            <h1>Publisher <span class="arrow">→</span> Topic <span class="arrow">→</span> Subscriber</h1>
+            <p class="subtitle">Demonstração ao vivo de publicação e entrega de mensagens com Amazon SNS. Publique e acompanhe a notificação chegar no subscriber HTTP, com o envelope técnico real do SNS.</p>
+        </div>
+        <div class="hero-stats">
+            <div class="stat">
+                <small>Região</small>
+                <strong id="region">—</strong>
+            </div>
+            <div class="stat">
+                <small>Último MessageId</small>
+                <code id="lastMessageId" class="ellipsis">Nenhuma publicação</code>
+            </div>
+            <div class="stat ok">
+                <small>Status</small>
+                <strong><span class="live-dot"></span> Ambiente ativo</strong>
+            </div>
+        </div>
+    </header>
+
+    <main class="flow">
+        <!-- 1. PUBLISHER -->
+        <section class="panel publisher">
+            <div class="panel-head">
+                <span class="badge">1</span>
+                <div>
+                    <h2>Publisher</h2>
+                    <p>Sistema que publica uma mensagem no tópico.</p>
+                </div>
+                <span class="chip">POST /api/publish</span>
+            </div>
+
+            <div class="field">
+                <label for="author">Publicado por</label>
+                <input id="author" maxlength="60" value="Cliente POC" placeholder="Nome do usuário ou sistema">
+            </div>
+
+            <div class="field">
+                <label for="eventType">Tipo do evento</label>
+                <div class="select-wrap">
+                    <select id="eventType">
+                        <option value="COMUNICADO_PUBLICADO">COMUNICADO_PUBLICADO</option>
+                        <option value="PEDIDO_APROVADO">PEDIDO_APROVADO</option>
+                        <option value="ALERTA_OPERACIONAL">ALERTA_OPERACIONAL</option>
+                        <option value="STATUS_ATUALIZADO">STATUS_ATUALIZADO</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="message">Mensagem</label>
+                <textarea id="message" rows="5" maxlength="800" placeholder="Digite uma mensagem para publicar no SNS...">Olá! Esta mensagem foi publicada pelo Publisher e entregue ao Subscriber via Amazon SNS.</textarea>
+            </div>
+
+            <div class="actions">
+                <button id="publishButton" class="btn primary">
+                    <span class="btn-glow"></span> Publicar no SNS
+                </button>
+                <button id="resetButton" class="btn ghost">Limpar</button>
+            </div>
+
+            <div class="result-card" id="publishResult">
+                <span class="muted">Aguardando publicação...</span>
+            </div>
+        </section>
+
+        <!-- 2. TOPIC -->
+        <section class="panel topic">
+            <div class="panel-head">
+                <span class="badge aws">SNS</span>
+                <div>
+                    <h2>Amazon SNS Topic</h2>
+                    <p>Recebe a publicação e distribui aos inscritos.</p>
+                </div>
+                <span class="chip">fan-out</span>
+            </div>
+
+            <div class="route">
+                <span class="route-node">Publisher</span>
+                <span class="route-pipe"><i></i></span>
+                <span class="route-node hub">Topic</span>
+                <span class="route-pipe"><i></i></span>
+                <span class="route-node">Subscribers</span>
+            </div>
+
+            <div class="meta">
+                <small>Topic ARN</small>
+                <code id="topicArn">—</code>
+            </div>
+
+            <h3>Canais inscritos</h3>
+            <div class="channels">
+                <div class="channel">
+                    <span class="channel-ic http">HTTP</span>
+                    <div>
+                        <strong>Subscriber visual</strong>
+                        <small id="httpSubscriberEndpoint">/sns/subscriber</small>
+                    </div>
+                </div>
+                <div class="channel">
+                    <span class="channel-ic mail">@</span>
+                    <div>
+                        <strong>E-mail</strong>
+                        <small id="emailSubscribers">Nenhum e-mail confirmado</small>
+                    </div>
+                </div>
+            </div>
+
+            <h3>Atributos da última publicação</h3>
+            <div id="sentAttributes" class="kv-list empty">Aguardando publicação...</div>
+        </section>
+
+        <!-- 3. SUBSCRIBER -->
+        <section class="panel subscriber">
+            <div class="panel-head">
+                <span class="badge">3</span>
+                <div>
+                    <h2>Subscriber</h2>
+                    <p>Endpoint HTTP inscrito, chamado pelo SNS ao publicar.</p>
+                </div>
+                <span class="chip">/sns/subscriber</span>
+            </div>
+
+            <div id="subscriberStatus" class="status-card waiting">
+                Nenhuma notificação recebida ainda.
+            </div>
+
+            <div id="receivedMessages" class="message-stack"></div>
+        </section>
+    </main>
+
+    <section class="panel timeline-panel">
+        <div class="panel-head">
+            <span class="badge clock">⏱</span>
+            <div>
+                <h2>Linha do tempo</h2>
+                <p>Evidência técnica da jornada da mensagem.</p>
+            </div>
+            <span class="chip pulse">atualização automática</span>
+        </div>
+        <div id="timeline" class="timeline"></div>
+    </section>
+
+    <footer class="foot">
+        Amazon SNS POC · <code>class06_task01</code> · Spring Boot + AWS SDK v2 · servido pela EC2
+    </footer>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
